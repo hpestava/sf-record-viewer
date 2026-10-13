@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>SF Record Viewer</title>
+  </head>
+  <body>
+    <h1>SF Record Viewer</h1>
+    {% if user %}
+      <p>Logged in as {{ user.name }} ({{ user.username }})</p>
+      <p><a href="/auth/logout">Log out</a></p>
+    {% else %}
+      <p><a href="/auth/login">Log in with Salesforce</a></p>
+    {% endif %}
+  </body>
+</html>
