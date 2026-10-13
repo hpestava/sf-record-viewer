@@ -7,7 +7,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from app import config
+from app import config, token_store
 
 router = APIRouter(prefix="/auth")
 
@@ -76,13 +76,17 @@ def callback(
     userinfo_response.raise_for_status()
     userinfo = userinfo_response.json()
 
-    request.session["access_token"] = tokens["access_token"]
-    request.session["instance_url"] = tokens["instance_url"]
+    request.session["session_id"] = token_store.save(tokens["access_token"], tokens["instance_url"])
     request.session["user"] = {"name": userinfo["name"], "username": userinfo["preferred_username"]}
     return RedirectResponse("/", status_code=303)
 
 
+def sign_out(request: Request) -> None:
+    token_store.delete(request.session.get("session_id"))
+    request.session.clear()
+
+
 @router.get("/logout")
 def logout(request: Request) -> RedirectResponse:
-    request.session.clear()
+    sign_out(request)
     return RedirectResponse("/", status_code=303)
