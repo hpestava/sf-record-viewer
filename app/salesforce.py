@@ -1,5 +1,12 @@
+import re
+
 from fastapi import Request
 from simple_salesforce import Salesforce
+from simple_salesforce.exceptions import SalesforceError
+
+MAX_COLUMNS = 8
+MAX_RECORDS = 50
+SKIPPED_FIELD_TYPES = {"address", "location", "base64", "textarea", "id", "reference", "boolean"}
 
 
 def get_client(request: Request) -> Salesforce | None:
@@ -60,3 +67,29 @@ def search_sobjects(sobjects: list[dict], query: str) -> list[dict]:
     if not text:
         return sobjects
     return [s for s in sobjects if text in s["label"].lower() or text in s["name"].lower()]
+
+
+def is_valid_name(sobject_name: str) -> bool:
+    return re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", sobject_name) is not None
+
+
+def pick_columns(fields: list[dict]) -> list[dict[str, str]]:
+    usable = [f for f in fields if f["type"] not in SKIPPED_FIELD_TYPES]
+    name_first = sorted(usable, key=lambda f: not f["nameField"])
+    return [{"name": f["name"], "label": f["label"]} for f in name_first[:MAX_COLUMNS]]
+
+
+def get_records(client: Salesforce, sobject_name: str) -> dict:
+    description = getattr(client, sobject_name).describe()
+    columns = pick_columns(description["fields"])
+    field_list = ", ".join(c["name"] for c in columns)
+    result = client.query(f"SELECT {field_list} FROM {sobject_name} LIMIT {MAX_RECORDS}")
+    rows = [[record[c["name"]] for c in columns] for record in result["records"]]
+    return {"label": description["labelPlural"], "columns": columns, "rows": rows}
+
+
+def error_message(error: SalesforceError) -> str:
+    content = error.content
+    if isinstance(content, list) and content and "message" in content[0]:
+        return content[0]["message"]
+    return str(content)
