@@ -20,7 +20,11 @@ VIEWER_BASE_HEIGHT = 150
 VIEWER_ROW_HEIGHT = 33
 
 app = FastAPI(title="SF Record Viewer")
-app.add_middleware(SessionMiddleware, secret_key=config.SESSION_SECRET)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=config.SESSION_SECRET,
+    https_only=config.SESSION_HTTPS_ONLY,
+)
 app.include_router(auth.router)
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 
