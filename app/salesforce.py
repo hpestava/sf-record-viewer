@@ -2,7 +2,6 @@ import math
 import re
 
 import httpx
-from fastapi import Request
 from simple_salesforce import Salesforce
 from simple_salesforce.exceptions import SalesforceError
 
@@ -44,12 +43,8 @@ MAIN_OBJECTS = {
 }
 
 
-def get_client(request: Request) -> Salesforce | None:
-    access_token = request.session.get("access_token")
-    instance_url = request.session.get("instance_url")
-    if not access_token or not instance_url:
-        return None
-    return Salesforce(instance_url=instance_url, session_id=access_token)
+def get_client(tokens: dict) -> Salesforce:
+    return Salesforce(instance_url=tokens["instance_url"], session_id=tokens["access_token"])
 
 
 def is_business_object(sobject: dict) -> bool:
@@ -153,15 +148,15 @@ def error_message(error: SalesforceError) -> str:
     return str(content)
 
 
-def get_frontdoor_url(request: Request) -> str:
+def get_frontdoor_url(tokens: dict) -> str:
     response = httpx.post(
-        f"{request.session['instance_url']}/services/oauth2/singleaccess",
-        headers={"Authorization": f"Bearer {request.session['access_token']}"},
+        f"{tokens['instance_url']}/services/oauth2/singleaccess",
+        headers={"Authorization": f"Bearer {tokens['access_token']}"},
     )
     response.raise_for_status()
     return response.json()["frontdoor_uri"]
 
 
-def lightning_out_script_url(request: Request) -> str:
-    return request.session["instance_url"] + LIGHTNING_OUT_SCRIPT_PATH
+def lightning_out_script_url(tokens: dict) -> str:
+    return tokens["instance_url"] + LIGHTNING_OUT_SCRIPT_PATH
 

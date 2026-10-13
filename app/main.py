@@ -6,7 +6,6 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from simple_salesforce import Salesforce
 from simple_salesforce.exceptions import (
     SalesforceError,
     SalesforceExpiredSession,
@@ -14,7 +13,7 @@ from simple_salesforce.exceptions import (
 )
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import auth, config, salesforce
+from app import auth, config, salesforce, token_store
 
 APP_DIR = Path(__file__).parent
 VIEWER_BASE_HEIGHT = 150
@@ -35,7 +34,7 @@ class LoginRequired(Exception):
 @app.exception_handler(LoginRequired)
 @app.exception_handler(SalesforceExpiredSession)
 def handle_login_required(request: Request, error: Exception) -> Response:
-    request.session.clear()
+    auth.sign_out(request)
     if request.url.path.startswith("/api/"):
         return JSONResponse({"detail": "Not logged in"}, status_code=401)
     return RedirectResponse("/auth/login", status_code=303)
@@ -51,11 +50,15 @@ def handle_salesforce_error(request: Request, error: SalesforceError) -> Respons
     return JSONResponse({"detail": salesforce.error_message(error)}, status_code=400)
 
 
-def require_client(request: Request) -> Salesforce:
-    client = salesforce.get_client(request)
-    if client is None:
+def find_tokens(request: Request) -> dict | None:
+    return token_store.get(request.session.get("session_id"))
+
+
+def require_tokens(request: Request) -> dict:
+    tokens = find_tokens(request)
+    if tokens is None:
         raise LoginRequired
-    return client
+    return tokens
 
 
 def require_sobject_name(sobject_name: str) -> None:
@@ -65,12 +68,13 @@ def require_sobject_name(sobject_name: str) -> None:
 
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request) -> Response:
-    return templates.TemplateResponse(request, "home.html", {"user": request.session.get("user")})
+    user = request.session.get("user") if find_tokens(request) else None
+    return templates.TemplateResponse(request, "home.html", {"user": user})
 
 
 @app.get("/objects", response_class=HTMLResponse)
 def objects(request: Request, q: str = "", scope: str = "main") -> Response:
-    client = require_client(request)
+    client = salesforce.get_client(require_tokens(request))
     sobjects = salesforce.list_sobjects(client)
     main = salesforce.main_sobjects(sobjects)
     in_scope = sobjects if scope == "all" else main
@@ -90,7 +94,7 @@ def objects(request: Request, q: str = "", scope: str = "main") -> Response:
 
 @app.get("/objects/{sobject_name}", response_class=HTMLResponse)
 def records(request: Request, sobject_name: str, page: int = 1) -> Response:
-    client = require_client(request)
+    tokens = require_tokens(request)
     require_sobject_name(sobject_name)
 
     context = {
@@ -100,15 +104,15 @@ def records(request: Request, sobject_name: str, page: int = 1) -> Response:
         "user": request.session["user"],
     }
     try:
-        data = salesforce.get_records(client, sobject_name, page)
+        data = salesforce.get_records(salesforce.get_client(tokens), sobject_name, page)
         context.update(
             label=data["label"],
             records_json=json.dumps(data),
             row_count=len(data["rows"]),
             page=data["page"],
             page_count=data["page_count"],
-            frontdoor_url=salesforce.get_frontdoor_url(request),
-            script_url=salesforce.lightning_out_script_url(request),
+            frontdoor_url=salesforce.get_frontdoor_url(tokens),
+            script_url=salesforce.lightning_out_script_url(tokens),
             app_id=config.SF_LIGHTNING_OUT_APP_ID,
             viewer_base_height=VIEWER_BASE_HEIGHT,
             viewer_row_height=VIEWER_ROW_HEIGHT,
@@ -124,9 +128,9 @@ def records(request: Request, sobject_name: str, page: int = 1) -> Response:
 
 @app.get("/api/objects/{sobject_name}/records")
 def records_page(request: Request, sobject_name: str, page: int = 1) -> dict:
-    client = require_client(request)
+    tokens = require_tokens(request)
     require_sobject_name(sobject_name)
-    return salesforce.get_records(client, sobject_name, page)
+    return salesforce.get_records(salesforce.get_client(tokens), sobject_name, page)
 
 
 @app.get("/health")
