@@ -13,15 +13,6 @@ MAX_OFFSET = 2000
 LIGHTNING_OUT_SCRIPT_PATH = "/lightning/lightning.out.latest/index.iife.prod.js"
 SKIPPED_FIELD_TYPES = {"address", "location", "base64", "textarea", "id", "reference", "boolean"}
 
-
-def get_client(request: Request) -> Salesforce | None:
-    access_token = request.session.get("access_token")
-    instance_url = request.session.get("instance_url")
-    if not access_token or not instance_url:
-        return None
-    return Salesforce(instance_url=instance_url, session_id=access_token)
-
-
 SYSTEM_FIELDS = {
     "CreatedDate",
     "LastModifiedDate",
@@ -51,6 +42,14 @@ MAIN_OBJECTS = {
     "Task",
     "User",
 }
+
+
+def get_client(request: Request) -> Salesforce | None:
+    access_token = request.session.get("access_token")
+    instance_url = request.session.get("instance_url")
+    if not access_token or not instance_url:
+        return None
+    return Salesforce(instance_url=instance_url, session_id=access_token)
 
 
 def is_business_object(sobject: dict) -> bool:

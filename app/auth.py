@@ -11,7 +11,7 @@ from app import config
 
 router = APIRouter(prefix="/auth")
 
-SCOPES = "api web refresh_token openid"
+SCOPES = "api web openid"
 
 
 def make_code_challenge(code_verifier: str) -> str:
