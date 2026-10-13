@@ -22,7 +22,7 @@
     <p id="lightning-out-status">Loading records from Salesforce...</p>
     <p id="lightning-out-retry" hidden><a href="/objects/{{ sobject_name }}">Try again</a></p>
     <c-record-viewer
-      style="height: {{ 150 + 33 * row_count }}px"
+      style="height: {{ viewer_base_height + viewer_row_height * row_count }}px"
       records-json="{{ records_json }}"
     ></c-record-viewer>
     <nav class="pager" id="pager" data-page="{{ page }}" data-page-count="{{ page_count }}" hidden>
@@ -91,7 +91,7 @@
         const data = await response.json();
         currentPage = data.page;
         pageCount = data.page_count;
-        viewer.style.height = 150 + 33 * data.rows.length + "px";
+        viewer.style.height = {{ viewer_base_height }} + {{ viewer_row_height }} * data.rows.length + "px";
         viewer.setAttribute("records-json", JSON.stringify(data));
         history.replaceState(null, "", "/objects/{{ sobject_name }}?page=" + currentPage);
         renderPager();
@@ -108,5 +108,4 @@
       });
     </script>
   {% endif %}
-  
 {% endblock %}
