@@ -1,11 +1,13 @@
 import re
 
+import httpx
 from fastapi import Request
 from simple_salesforce import Salesforce
 from simple_salesforce.exceptions import SalesforceError
 
 MAX_COLUMNS = 8
 MAX_RECORDS = 50
+LIGHTNING_OUT_SCRIPT_PATH = "/lightning/lightning.out.latest/index.iife.prod.js"
 SKIPPED_FIELD_TYPES = {"address", "location", "base64", "textarea", "id", "reference", "boolean"}
 
 
@@ -16,6 +18,19 @@ def get_client(request: Request) -> Salesforce | None:
         return None
     return Salesforce(instance_url=instance_url, session_id=access_token)
 
+
+SYSTEM_FIELDS = {
+    "CreatedDate",
+    "LastModifiedDate",
+    "SystemModstamp",
+    "LastActivityDate",
+    "LastViewedDate",
+    "LastReferencedDate",
+    "PhotoUrl",
+    "Jigsaw",
+    "JigsawCompanyId",
+    "CleanStatus",
+}
 
 MAIN_OBJECTS = {
     "Account",
@@ -73,10 +88,17 @@ def is_valid_name(sobject_name: str) -> bool:
     return re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", sobject_name) is not None
 
 
+def is_usable_column(field: dict) -> bool:
+    if field["nameField"]:
+        return True
+    if field["name"] in SYSTEM_FIELDS or field["compoundFieldName"]:
+        return False
+    return field["type"] not in SKIPPED_FIELD_TYPES
+
+
 def pick_columns(fields: list[dict]) -> list[dict[str, str]]:
-    usable = [f for f in fields if f["type"] not in SKIPPED_FIELD_TYPES]
-    name_first = sorted(usable, key=lambda f: not f["nameField"])
-    return [{"name": f["name"], "label": f["label"]} for f in name_first[:MAX_COLUMNS]]
+    usable = sorted((f for f in fields if is_usable_column(f)), key=lambda f: not f["nameField"])
+    return [{"name": f["name"], "label": f["label"]} for f in usable[:MAX_COLUMNS]]
 
 
 def get_records(client: Salesforce, sobject_name: str) -> dict:
@@ -93,3 +115,17 @@ def error_message(error: SalesforceError) -> str:
     if isinstance(content, list) and content and "message" in content[0]:
         return content[0]["message"]
     return str(content)
+
+
+def get_frontdoor_url(request: Request) -> str:
+    response = httpx.post(
+        f"{request.session['instance_url']}/services/oauth2/singleaccess",
+        headers={"Authorization": f"Bearer {request.session['access_token']}"},
+    )
+    response.raise_for_status()
+    return response.json()["frontdoor_uri"]
+
+
+def lightning_out_script_url(request: Request) -> str:
+    return request.session["instance_url"] + LIGHTNING_OUT_SCRIPT_PATH
+
