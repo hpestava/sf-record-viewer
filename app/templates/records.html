@@ -9,28 +9,45 @@
     <p><a href="/objects">Back to objects</a></p>
     {% if error %}
       <p>Salesforce could not return records for {{ sobject_name }}: {{ error }}</p>
-    {% elif not rows %}
-      <p>No records of {{ sobject_name }} are visible to you.</p>
     {% else %}
-      <p>Showing {{ rows | length }} records of {{ sobject_name }}</p>
-      <table border="1" cellpadding="4">
-        <thead>
-          <tr>
-            {% for column in columns %}
-              <th>{{ column.label }}</th>
-            {% endfor %}
-          </tr>
-        </thead>
-        <tbody>
-          {% for row in rows %}
-            <tr>
-              {% for value in row %}
-                <td>{{ "" if value is none else value }}</td>
-              {% endfor %}
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+      <script async src="{{ script_url }}"></script>
+      <lightning-out-application
+        app-id="{{ app_id }}"
+        components="c-record-viewer"
+        frontdoor-url="{{ frontdoor_url }}"
+      ></lightning-out-application>
+      <p id="lightning-out-status">Loading records from Salesforce...</p>
+      <p id="lightning-out-retry" hidden><a href="/objects/{{ sobject_name }}">Try again</a></p>
+      <c-record-viewer
+        style="height: {{ 160 + 34 * row_count }}px"
+        records-json="{{ records_json }}"
+      ></c-record-viewer>
+      <script>
+        const statusBox = document.getElementById("lightning-out-status");
+        const retryBox = document.getElementById("lightning-out-retry");
+        let componentReady = false;
+
+        function showFailure() {
+          if (!componentReady) {
+            statusBox.textContent = "Salesforce did not load the component.";
+            retryBox.hidden = false;
+          }
+        }
+
+        document.addEventListener(
+          "lo.component.ready",
+          () => {
+            componentReady = true;
+            statusBox.hidden = true;
+            retryBox.hidden = true;
+          },
+          true
+        );
+        for (const eventName of ["lo.application.error", "lo.iframe.error", "lo.component.error"]) {
+          document.addEventListener(eventName, showFailure, true);
+        }
+        setTimeout(showFailure, 15000);
+      </script>
     {% endif %}
   </body>
 </html>
