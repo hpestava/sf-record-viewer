@@ -1,0 +1,7 @@
+fastapi==0.143.0
+uvicorn[standard]==0.54.0
+simple-salesforce==1.12.10
+python-dotenv==1.2.4
+Jinja2==3.1.6
+httpx==0.28.1
+itsdangerous==2.2.0
