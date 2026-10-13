@@ -1,31 +1,18 @@
 <template>
-    <lightning-card title="{view.label + ' (' + view.rows.length + ')'}" icon-name="standard:record">
+    <lightning-card title="{view.label + ' (' + view.total + ')'}" icon-name="standard:record">
         <template lwc:if="{view.rows.length > 0}">
-            <table class="slds-table slds-table_bordered slds-table_cell-buffer">
-                <thead>
-                    <tr>
-                        <th scope="col">#</th>
-                        <template for:each={view.columns} for:item="column">
-                            <th key={column.name} scope="col" title="{column.label + ' (' + column.name + ')'}">
-                                {column.label}
-                            </th>
-                        </template>
-                    </tr>
-                </thead>
-                <tbody>
-                    <template for:each={view.rows} for:item="row" for:index="index">
-                        <tr key={row.key} class="{index % 2 === 0 ? '' : 'slds-theme_shade'}">
-                            <td>{index + 1}</td>
-                            <template for:each={row.cells} for:item="cell">
-                                <td key={cell.key}>{cell.value ?? ''}</td>
-                            </template>
-                        </tr>
-                    </template>
-                </tbody>
-            </table>
+            <lightning-datatable
+                key-field="key"
+                columns={view.columns}
+                data={view.rows}
+                row-number-offset={view.offset}
+                show-row-number-column
+                hide-checkbox-column
+            ></lightning-datatable>
             <p class="slds-p-around_small">
-                {view.rows.length === 1 ? '1 record' : view.rows.length + ' records'},
-                {view.columns.length} columns
+                {view.total > view.rows.length
+                    ? 'Records ' + (view.offset + 1) + '-' + (view.offset + view.rows.length) + ' of ' + view.total
+                    : view.total === 1 ? '1 record' : view.total + ' records'}
             </p>
         </template>
         <template lwc:else>

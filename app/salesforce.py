@@ -1,3 +1,4 @@
+import math
 import re
 
 import httpx
@@ -5,8 +6,10 @@ from fastapi import Request
 from simple_salesforce import Salesforce
 from simple_salesforce.exceptions import SalesforceError
 
-MAX_COLUMNS = 8
-MAX_RECORDS = 50
+MAX_COLUMNS = 10
+MAX_PHONE_COLUMNS = 2
+PAGE_SIZE = 25
+MAX_OFFSET = 2000
 LIGHTNING_OUT_SCRIPT_PATH = "/lightning/lightning.out.latest/index.iife.prod.js"
 SKIPPED_FIELD_TYPES = {"address", "location", "base64", "textarea", "id", "reference", "boolean"}
 
@@ -70,7 +73,7 @@ def list_sobjects(client: Salesforce) -> list[dict]:
         for s in sobjects
         if is_business_object(s)
     ]
-    return sorted(visible, key=lambda s: s["label"])
+    return sorted(visible, key=lambda s: s["label"].lower())
 
 
 def main_sobjects(sobjects: list[dict]) -> list[dict]:
@@ -93,21 +96,55 @@ def is_usable_column(field: dict) -> bool:
         return True
     if field["name"] in SYSTEM_FIELDS or field["compoundFieldName"]:
         return False
+    if field["name"].endswith("Fax"):
+        return False
     return field["type"] not in SKIPPED_FIELD_TYPES
 
 
 def pick_columns(fields: list[dict]) -> list[dict[str, str]]:
     usable = sorted((f for f in fields if is_usable_column(f)), key=lambda f: not f["nameField"])
-    return [{"name": f["name"], "label": f["label"]} for f in usable[:MAX_COLUMNS]]
+    columns = []
+    phone_columns = 0
+    for field in usable:
+        if field["type"] == "phone":
+            phone_columns += 1
+            if phone_columns > MAX_PHONE_COLUMNS:
+                continue
+        columns.append({"name": field["name"], "label": field["label"]})
+    return columns[:MAX_COLUMNS]
 
 
-def get_records(client: Salesforce, sobject_name: str) -> dict:
+def pick_order_field(fields: list[dict]) -> str:
+    for field in fields:
+        if field["nameField"] and field["sortable"]:
+            return field["name"]
+    return "Id"
+
+
+def get_records(client: Salesforce, sobject_name: str, page: int = 1) -> dict:
     description = getattr(client, sobject_name).describe()
     columns = pick_columns(description["fields"])
+    total = client.query(f"SELECT COUNT() FROM {sobject_name}")["totalSize"]
+    reachable = min(total, MAX_OFFSET + PAGE_SIZE)
+    page_count = max(1, math.ceil(reachable / PAGE_SIZE))
+    page = min(max(page, 1), page_count)
+    offset = (page - 1) * PAGE_SIZE
+
     field_list = ", ".join(c["name"] for c in columns)
-    result = client.query(f"SELECT {field_list} FROM {sobject_name} LIMIT {MAX_RECORDS}")
+    order_field = pick_order_field(description["fields"])
+    result = client.query(
+        f"SELECT {field_list} FROM {sobject_name} ORDER BY {order_field} LIMIT {PAGE_SIZE} OFFSET {offset}"
+    )
     rows = [[record[c["name"]] for c in columns] for record in result["records"]]
-    return {"label": description["labelPlural"], "columns": columns, "rows": rows}
+    return {
+        "label": description["labelPlural"],
+        "columns": columns,
+        "rows": rows,
+        "offset": offset,
+        "total": total,
+        "page": page,
+        "page_count": page_count,
+    }
 
 
 def error_message(error: SalesforceError) -> str:

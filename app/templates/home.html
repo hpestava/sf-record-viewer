@@ -1,17 +1,15 @@
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <title>SF Record Viewer</title>
-  </head>
-  <body>
-    <h1>SF Record Viewer</h1>
+{% extends "base.html" %}
+
+{% block content %}
+  <div class="card card-narrow">
     {% if user %}
-      <p>Logged in as {{ user.name }} ({{ user.username }})</p>
-      <p><a href="/objects">Browse objects</a></p>
-      <p><a href="/auth/logout">Log out</a></p>
+      <h1>Welcome, {{ user.name }}</h1>
+      <p class="muted">Logged in as {{ user.username }}</p>
+      <p><a class="button" href="/objects">Browse objects</a></p>
     {% else %}
-      <p><a href="/auth/login">Log in with Salesforce</a></p>
+      <h1>SF Record Viewer</h1>
+      <p class="muted">View the Salesforce records you have access to.</p>
+      <p><a class="button" href="/auth/login">Log in with Salesforce</a></p>
     {% endif %}
-  </body>
-</html>
+  </div>
+{% endblock %}
