@@ -1,26 +1,41 @@
 {% extends "base.html" %}
+{% set active_nav = "objects" %}
 
 {% block title %}Objects - SF Record Viewer{% endblock %}
 
 {% block content %}
-  <h1>Objects</h1>
-  {% if scope == "all" %}
-    <p>All {{ all_total }} objects available to {{ user.name }} - <a href="/objects">show main objects only ({{ main_total }})</a></p>
-  {% else %}
-    <p>{{ main_total }} main objects available to {{ user.name }} - <a href="/objects?scope=all">show all objects ({{ all_total }})</a></p>
-  {% endif %}
-  <form method="get" action="/objects">
-    <input type="hidden" name="scope" value="{{ scope }}">
-    <input type="search" name="q" value="{{ q }}" placeholder="Search by label or API name">
-    <button type="submit">Search</button>
-  </form>
+  <div class="page-heading">
+    <h1>Objects</h1>
+    <p class="muted">Available to {{ user.name }}</p>
+  </div>
+
+  <div class="toolbar">
+    <div class="tabs">
+      <a class="tab {{ 'tab-active' if scope != 'all' }}" href="/objects">Main <span class="tab-count">{{ main_total }}</span></a>
+      <a class="tab {{ 'tab-active' if scope == 'all' }}" href="/objects?scope=all">All <span class="tab-count">{{ all_total }}</span></a>
+    </div>
+    <form class="search" method="get" action="/objects">
+      <input type="hidden" name="scope" value="{{ scope }}">
+      <input class="search-input" type="search" name="q" value="{{ q }}" placeholder="Search objects" aria-label="Search objects">
+      <button class="button" type="submit">Search</button>
+    </form>
+  </div>
+
   {% if q %}
-    <p>{{ sobjects | length }} found for "{{ q }}" - <a href="/objects?scope={{ scope }}">clear search</a></p>
+    <p class="muted">{{ sobjects | length }} found for "{{ q }}" - <a href="/objects?scope={{ scope }}">clear search</a></p>
   {% endif %}
-  <ul>
-    {% for sobject in sobjects %}
-      <li><a href="/objects/{{ sobject.name }}">{{ sobject.label }}</a> ({{ sobject.name }})</li>
-    {% endfor %}
-  </ul>
-  
+
+  {% if sobjects %}
+    <div class="tiles">
+      {% for sobject in sobjects %}
+        <a class="tile" href="/objects/{{ sobject.name }}" title="{{ sobject.name }}">
+          <span class="tile-label">{{ sobject.label }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card">
+      <p class="muted">No objects found.</p>
+    </div>
+  {% endif %}
 {% endblock %}

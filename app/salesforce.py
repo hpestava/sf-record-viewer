@@ -73,7 +73,7 @@ def list_sobjects(client: Salesforce) -> list[dict]:
         for s in sobjects
         if is_business_object(s)
     ]
-    return sorted(visible, key=lambda s: s["label"])
+    return sorted(visible, key=lambda s: s["label"].lower())
 
 
 def main_sobjects(sobjects: list[dict]) -> list[dict]:

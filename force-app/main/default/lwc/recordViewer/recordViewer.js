@@ -6,6 +6,7 @@ export default class RecordViewer extends LightningElement {
     view = EMPTY_VIEW;
     source = '';
     reportedHeight = 0;
+    resizeObserver;
 
     @api
     get recordsJson() {
@@ -18,7 +19,19 @@ export default class RecordViewer extends LightningElement {
     }
 
     renderedCallback() {
+        if (this.resizeObserver) {
+            return;
+        }
         const card = this.template.querySelector('lightning-card');
+        this.resizeObserver = new ResizeObserver(() => this.reportHeight(card));
+        this.resizeObserver.observe(card);
+    }
+
+    disconnectedCallback() {
+        this.resizeObserver?.disconnect();
+    }
+
+    reportHeight(card) {
         const height = Math.ceil(card.getBoundingClientRect().height);
         if (height !== this.reportedHeight) {
             this.reportedHeight = height;

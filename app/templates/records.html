@@ -1,10 +1,15 @@
 {% extends "base.html" %}
+{% set active_nav = "objects" %}
 
 {% block title %}{{ label }} - SF Record Viewer{% endblock %}
 
 {% block content %}
+  <nav class="breadcrumb">
+    <a href="/objects">Objects</a>
+    <span>/</span>
+    <span>{{ label }}</span>
+  </nav>
   <h1>{{ label }}</h1>
-  <p><a href="/objects">Back to objects</a></p>
   {% if error %}
     <p>Salesforce could not return records for {{ sobject_name }}: {{ error }}</p>
   {% else %}
@@ -17,7 +22,7 @@
     <p id="lightning-out-status">Loading records from Salesforce...</p>
     <p id="lightning-out-retry" hidden><a href="/objects/{{ sobject_name }}">Try again</a></p>
     <c-record-viewer
-      style="height: {{ 130 + 29 * row_count }}px"
+      style="height: {{ 150 + 33 * row_count }}px"
       records-json="{{ records_json }}"
     ></c-record-viewer>
     <nav class="pager" id="pager" data-page="{{ page }}" data-page-count="{{ page_count }}" hidden>
@@ -86,7 +91,7 @@
         const data = await response.json();
         currentPage = data.page;
         pageCount = data.page_count;
-        viewer.style.height = 130 + 29 * data.rows.length + "px";
+        viewer.style.height = 150 + 33 * data.rows.length + "px";
         viewer.setAttribute("records-json", JSON.stringify(data));
         history.replaceState(null, "", "/objects/{{ sobject_name }}?page=" + currentPage);
         renderPager();
