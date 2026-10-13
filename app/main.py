@@ -21,7 +21,7 @@ def home(request: Request) -> HTMLResponse:
 
 
 @app.get("/objects", response_class=HTMLResponse)
-def objects(request: Request) -> Response:
+def objects(request: Request, q: str = "") -> Response:
     client = salesforce.get_client(request)
     if client is None:
         return RedirectResponse("/auth/login", status_code=303)
@@ -31,7 +31,14 @@ def objects(request: Request) -> Response:
         request.session.clear()
         return RedirectResponse("/auth/login", status_code=303)
     return templates.TemplateResponse(
-        request, "objects.html", {"sobjects": sobjects, "user": request.session["user"]}
+        request,
+        "objects.html",
+        {
+            "sobjects": salesforce.search_sobjects(sobjects, q),
+            "total": len(sobjects),
+            "q": q,
+            "user": request.session["user"],
+        },
     )
 
 

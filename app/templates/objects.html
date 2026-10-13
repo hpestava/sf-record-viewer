@@ -7,7 +7,14 @@
   <body>
     <h1>Objects</h1>
     <p><a href="/">Home</a></p>
-    <p>{{ sobjects | length }} objects available to {{ user.name }}</p>
+    <p>{{ total }} objects available to {{ user.name }}</p>
+    <form method="get" action="/objects">
+      <input type="search" name="q" value="{{ q }}" placeholder="Search by label or API name">
+      <button type="submit">Search</button>
+    </form>
+    {% if q %}
+      <p>{{ sobjects | length }} found for "{{ q }}" - <a href="/objects">show all</a></p>
+    {% endif %}
     <ul>
       {% for sobject in sobjects %}
         <li>{{ sobject.label }} ({{ sobject.name }})</li>
