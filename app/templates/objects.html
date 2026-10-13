@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Objects - SF Record Viewer</title>
+  </head>
+  <body>
+    <h1>Objects</h1>
+    <p><a href="/">Home</a></p>
+    <p>{{ sobjects | length }} objects available to {{ user.name }}</p>
+    <ul>
+      {% for sobject in sobjects %}
+        <li>{{ sobject.label }} ({{ sobject.name }})</li>
+      {% endfor %}
+    </ul>
+  </body>
+</html>

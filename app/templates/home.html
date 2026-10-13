@@ -8,6 +8,7 @@
     <h1>SF Record Viewer</h1>
     {% if user %}
       <p>Logged in as {{ user.name }} ({{ user.username }})</p>
+      <p><a href="/objects">Browse objects</a></p>
       <p><a href="/auth/logout">Log out</a></p>
     {% else %}
       <p><a href="/auth/login">Log in with Salesforce</a></p>
