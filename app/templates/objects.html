@@ -22,7 +22,7 @@
     {% endif %}
     <ul>
       {% for sobject in sobjects %}
-        <li>{{ sobject.label }} ({{ sobject.name }})</li>
+        <li><a href="/objects/{{ sobject.name }}">{{ sobject.label }}</a> ({{ sobject.name }})</li>
       {% endfor %}
     </ul>
   </body>

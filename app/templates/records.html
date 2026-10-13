@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>{{ label }} - SF Record Viewer</title>
+  </head>
+  <body>
+    <h1>{{ label }}</h1>
+    <p><a href="/objects">Back to objects</a></p>
+    {% if error %}
+      <p>Salesforce could not return records for {{ sobject_name }}: {{ error }}</p>
+    {% elif not rows %}
+      <p>No records of {{ sobject_name }} are visible to you.</p>
+    {% else %}
+      <p>Showing {{ rows | length }} records of {{ sobject_name }}</p>
+      <table border="1" cellpadding="4">
+        <thead>
+          <tr>
+            {% for column in columns %}
+              <th>{{ column.label }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              {% for value in row %}
+                <td>{{ "" if value is none else value }}</td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </body>
+</html>
