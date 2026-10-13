@@ -3,7 +3,8 @@ import hashlib
 import secrets
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Request
+import httpx
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from app import config
@@ -35,3 +36,53 @@ def login(request: Request) -> RedirectResponse:
         "code_challenge_method": "S256",
     }
     return RedirectResponse(f"{config.SF_LOGIN_URL}/services/oauth2/authorize?{urlencode(params)}")
+
+
+@router.get("/callback")
+def callback(
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+    error_description: str | None = None,
+) -> RedirectResponse:
+    if error:
+        raise HTTPException(status_code=400, detail=error_description or error)
+
+    expected_state = request.session.pop("oauth_state", None)
+    code_verifier = request.session.pop("code_verifier", None)
+    if not code or not state or not expected_state or not secrets.compare_digest(state, expected_state):
+        raise HTTPException(status_code=400, detail="Invalid OAuth state")
+
+    token_response = httpx.post(
+        f"{config.SF_LOGIN_URL}/services/oauth2/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": code,
+            "client_id": config.SF_CLIENT_ID,
+            "client_secret": config.SF_CLIENT_SECRET,
+            "redirect_uri": config.SF_REDIRECT_URI,
+            "code_verifier": code_verifier,
+        },
+    )
+    tokens = token_response.json()
+    if token_response.status_code != 200:
+        raise HTTPException(status_code=400, detail=tokens.get("error_description", "Token exchange failed"))
+
+    userinfo_response = httpx.get(
+        f"{tokens['instance_url']}/services/oauth2/userinfo",
+        headers={"Authorization": f"Bearer {tokens['access_token']}"},
+    )
+    userinfo_response.raise_for_status()
+    userinfo = userinfo_response.json()
+
+    request.session["access_token"] = tokens["access_token"]
+    request.session["instance_url"] = tokens["instance_url"]
+    request.session["user"] = {"name": userinfo["name"], "username": userinfo["preferred_username"]}
+    return RedirectResponse("/", status_code=303)
+
+
+@router.get("/logout")
+def logout(request: Request) -> RedirectResponse:
+    request.session.clear()
+    return RedirectResponse("/", status_code=303)
