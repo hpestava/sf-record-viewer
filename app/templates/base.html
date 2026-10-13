@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}SF Record Viewer{% endblock %}</title>
+    <link rel="stylesheet" href="/static/styles.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="site-title" href="/">SF Record Viewer</a>
+      <nav class="site-nav">
+        {% if user %}
+          <a href="/objects">Objects</a>
+        {% endif %}
+      </nav>
+      {% if user %}
+        <div class="site-user">
+          <span>{{ user.name }}</span>
+          <a href="/auth/logout">Log out</a>
+        </div>
+      {% endif %}
+    </header>
+    <main class="page">
+      {% block content %}{% endblock %}
+    </main>
+  </body>
+</html>

@@ -1,53 +1,107 @@
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <title>{{ label }} - SF Record Viewer</title>
-  </head>
-  <body>
-    <h1>{{ label }}</h1>
-    <p><a href="/objects">Back to objects</a></p>
-    {% if error %}
-      <p>Salesforce could not return records for {{ sobject_name }}: {{ error }}</p>
-    {% else %}
-      <script async src="{{ script_url }}"></script>
-      <lightning-out-application
-        app-id="{{ app_id }}"
-        components="c-record-viewer"
-        frontdoor-url="{{ frontdoor_url }}"
-      ></lightning-out-application>
-      <p id="lightning-out-status">Loading records from Salesforce...</p>
-      <p id="lightning-out-retry" hidden><a href="/objects/{{ sobject_name }}">Try again</a></p>
-      <c-record-viewer
-        style="height: {{ 160 + 34 * row_count }}px"
-        records-json="{{ records_json }}"
-      ></c-record-viewer>
-      <script>
-        const statusBox = document.getElementById("lightning-out-status");
-        const retryBox = document.getElementById("lightning-out-retry");
-        let componentReady = false;
+{% extends "base.html" %}
 
-        function showFailure() {
-          if (!componentReady) {
-            statusBox.textContent = "Salesforce did not load the component.";
-            retryBox.hidden = false;
-          }
-        }
+{% block title %}{{ label }} - SF Record Viewer{% endblock %}
 
-        document.addEventListener(
-          "lo.component.ready",
-          () => {
-            componentReady = true;
-            statusBox.hidden = true;
-            retryBox.hidden = true;
-          },
-          true
-        );
-        for (const eventName of ["lo.application.error", "lo.iframe.error", "lo.component.error"]) {
-          document.addEventListener(eventName, showFailure, true);
+{% block content %}
+  <h1>{{ label }}</h1>
+  <p><a href="/objects">Back to objects</a></p>
+  {% if error %}
+    <p>Salesforce could not return records for {{ sobject_name }}: {{ error }}</p>
+  {% else %}
+    <script async src="{{ script_url }}"></script>
+    <lightning-out-application
+      app-id="{{ app_id }}"
+      components="c-record-viewer"
+      frontdoor-url="{{ frontdoor_url }}"
+    ></lightning-out-application>
+    <p id="lightning-out-status">Loading records from Salesforce...</p>
+    <p id="lightning-out-retry" hidden><a href="/objects/{{ sobject_name }}">Try again</a></p>
+    <c-record-viewer
+      style="height: {{ 130 + 29 * row_count }}px"
+      records-json="{{ records_json }}"
+    ></c-record-viewer>
+    <nav class="pager" id="pager" data-page="{{ page }}" data-page-count="{{ page_count }}" hidden>
+      <a class="button button-neutral" id="pager-previous" href="#">Previous</a>
+      <span id="pager-text"></span>
+      <a class="button button-neutral" id="pager-next" href="#">Next</a>
+    </nav>
+    <script>
+      const statusBox = document.getElementById("lightning-out-status");
+      const retryBox = document.getElementById("lightning-out-retry");
+      const viewer = document.querySelector("c-record-viewer");
+      let componentReady = false;
+
+      function showFailure() {
+        if (!componentReady) {
+          statusBox.textContent = "Salesforce did not load the component.";
+          retryBox.hidden = false;
         }
-        setTimeout(showFailure, 15000);
-      </script>
-    {% endif %}
-  </body>
-</html>
+      }
+
+      document.addEventListener(
+        "lo.component.ready",
+        () => {
+          componentReady = true;
+          statusBox.hidden = true;
+          retryBox.hidden = true;
+        },
+        true
+      );
+      for (const eventName of ["lo.application.error", "lo.iframe.error", "lo.component.error"]) {
+        document.addEventListener(eventName, showFailure, true);
+      }
+      setTimeout(showFailure, 15000);
+
+      const pager = document.getElementById("pager");
+      const previousLink = document.getElementById("pager-previous");
+      const nextLink = document.getElementById("pager-next");
+      const pagerText = document.getElementById("pager-text");
+      let currentPage = Number(pager.dataset.page);
+      let pageCount = Number(pager.dataset.pageCount);
+
+      function setLink(link, targetPage) {
+        const enabled = targetPage >= 1 && targetPage <= pageCount;
+        link.href = "/objects/{{ sobject_name }}?page=" + targetPage;
+        link.dataset.page = targetPage;
+        link.setAttribute("aria-disabled", String(!enabled));
+      }
+
+      function renderPager() {
+        pager.hidden = pageCount <= 1;
+        pagerText.textContent = "Page " + currentPage + " of " + pageCount;
+        setLink(previousLink, currentPage - 1);
+        setLink(nextLink, currentPage + 1);
+      }
+
+      async function openPage(link, event) {
+        event.preventDefault();
+        if (link.getAttribute("aria-disabled") === "true") {
+          return;
+        }
+        const response = await fetch("/api/objects/{{ sobject_name }}/records?page=" + link.dataset.page);
+        if (!response.ok) {
+          window.location.href = link.href;
+          return;
+        }
+        const data = await response.json();
+        currentPage = data.page;
+        pageCount = data.page_count;
+        viewer.style.height = 130 + 29 * data.rows.length + "px";
+        viewer.setAttribute("records-json", JSON.stringify(data));
+        history.replaceState(null, "", "/objects/{{ sobject_name }}?page=" + currentPage);
+        renderPager();
+      }
+
+      previousLink.addEventListener("click", (event) => openPage(previousLink, event));
+      nextLink.addEventListener("click", (event) => openPage(nextLink, event));
+      renderPager();
+
+      customElements.whenDefined("c-record-viewer").then(() => {
+        viewer.addEventListener("heightchange", (event) => {
+          viewer.style.height = event.detail.height + 16 + "px";
+        });
+      });
+    </script>
+  {% endif %}
+  
+{% endblock %}

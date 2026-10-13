@@ -1,29 +1,26 @@
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <title>Objects - SF Record Viewer</title>
-  </head>
-  <body>
-    <h1>Objects</h1>
-    <p><a href="/">Home</a></p>
-    {% if scope == "all" %}
-      <p>All {{ all_total }} objects available to {{ user.name }} - <a href="/objects">show main objects only ({{ main_total }})</a></p>
-    {% else %}
-      <p>{{ main_total }} main objects available to {{ user.name }} - <a href="/objects?scope=all">show all objects ({{ all_total }})</a></p>
-    {% endif %}
-    <form method="get" action="/objects">
-      <input type="hidden" name="scope" value="{{ scope }}">
-      <input type="search" name="q" value="{{ q }}" placeholder="Search by label or API name">
-      <button type="submit">Search</button>
-    </form>
-    {% if q %}
-      <p>{{ sobjects | length }} found for "{{ q }}" - <a href="/objects?scope={{ scope }}">clear search</a></p>
-    {% endif %}
-    <ul>
-      {% for sobject in sobjects %}
-        <li><a href="/objects/{{ sobject.name }}">{{ sobject.label }}</a> ({{ sobject.name }})</li>
-      {% endfor %}
-    </ul>
-  </body>
-</html>
+{% extends "base.html" %}
+
+{% block title %}Objects - SF Record Viewer{% endblock %}
+
+{% block content %}
+  <h1>Objects</h1>
+  {% if scope == "all" %}
+    <p>All {{ all_total }} objects available to {{ user.name }} - <a href="/objects">show main objects only ({{ main_total }})</a></p>
+  {% else %}
+    <p>{{ main_total }} main objects available to {{ user.name }} - <a href="/objects?scope=all">show all objects ({{ all_total }})</a></p>
+  {% endif %}
+  <form method="get" action="/objects">
+    <input type="hidden" name="scope" value="{{ scope }}">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search by label or API name">
+    <button type="submit">Search</button>
+  </form>
+  {% if q %}
+    <p>{{ sobjects | length }} found for "{{ q }}" - <a href="/objects?scope={{ scope }}">clear search</a></p>
+  {% endif %}
+  <ul>
+    {% for sobject in sobjects %}
+      <li><a href="/objects/{{ sobject.name }}">{{ sobject.label }}</a> ({{ sobject.name }})</li>
+    {% endfor %}
+  </ul>
+  
+{% endblock %}
