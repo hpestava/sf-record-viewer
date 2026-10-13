@@ -21,7 +21,7 @@ def home(request: Request) -> HTMLResponse:
 
 
 @app.get("/objects", response_class=HTMLResponse)
-def objects(request: Request, q: str = "") -> Response:
+def objects(request: Request, q: str = "", scope: str = "main") -> Response:
     client = salesforce.get_client(request)
     if client is None:
         return RedirectResponse("/auth/login", status_code=303)
@@ -30,12 +30,16 @@ def objects(request: Request, q: str = "") -> Response:
     except SalesforceExpiredSession:
         request.session.clear()
         return RedirectResponse("/auth/login", status_code=303)
+    main = salesforce.main_sobjects(sobjects)
+    in_scope = sobjects if scope == "all" else main
     return templates.TemplateResponse(
         request,
         "objects.html",
         {
-            "sobjects": salesforce.search_sobjects(sobjects, q),
-            "total": len(sobjects),
+            "sobjects": salesforce.search_sobjects(in_scope, q),
+            "scope": scope,
+            "main_total": len(main),
+            "all_total": len(sobjects),
             "q": q,
             "user": request.session["user"],
         },
