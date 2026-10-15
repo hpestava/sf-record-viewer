@@ -8,7 +8,7 @@ from simple_salesforce.exceptions import SalesforceError
 MAX_COLUMNS = 10
 MAX_PHONE_COLUMNS = 2
 PAGE_SIZE = 25
-MAX_OFFSET = 2000
+RECORDS_ENDPOINT = "recordViewer/records"
 LIGHTNING_OUT_SCRIPT_PATH = "/lightning/lightning.out.latest/index.iife.prod.js"
 SKIPPED_FIELD_TYPES = {"address", "location", "base64", "textarea", "id", "reference", "boolean"}
 
@@ -115,27 +115,42 @@ def pick_order_field(fields: list[dict]) -> str:
     return "Id"
 
 
+def page_offset(page: int) -> int:
+    return (page - 1) * PAGE_SIZE
+
+
+def fetch_page(client: Salesforce, sobject_name: str, columns: list[dict], order_field: str, page: int) -> dict:
+    return client.apexecute(
+        RECORDS_ENDPOINT,
+        params={
+            "objectName": sobject_name,
+            "fields": ",".join(c["name"] for c in columns),
+            "orderBy": order_field,
+            "start": page_offset(page),
+            "pageSize": PAGE_SIZE,
+        },
+    )
+
+
 def get_records(client: Salesforce, sobject_name: str, page: int = 1) -> dict:
     description = getattr(client, sobject_name).describe()
     columns = pick_columns(description["fields"])
-    total = client.query(f"SELECT COUNT() FROM {sobject_name}")["totalSize"]
-    reachable = min(total, MAX_OFFSET + PAGE_SIZE)
-    page_count = max(1, math.ceil(reachable / PAGE_SIZE))
-    page = min(max(page, 1), page_count)
-    offset = (page - 1) * PAGE_SIZE
-
-    field_list = ", ".join(c["name"] for c in columns)
     order_field = pick_order_field(description["fields"])
-    result = client.query(
-        f"SELECT {field_list} FROM {sobject_name} ORDER BY {order_field} LIMIT {PAGE_SIZE} OFFSET {offset}"
-    )
-    rows = [[record[c["name"]] for c in columns] for record in result["records"]]
+
+    page = max(page, 1)
+    result = fetch_page(client, sobject_name, columns, order_field, page)
+    page_count = max(1, math.ceil(result["total"] / PAGE_SIZE))
+    if page > page_count:
+        page = page_count
+        result = fetch_page(client, sobject_name, columns, order_field, page)
+
+    rows = [[record.get(c["name"]) for c in columns] for record in result["records"]]
     return {
         "label": description["labelPlural"],
         "columns": columns,
         "rows": rows,
-        "offset": offset,
-        "total": total,
+        "offset": page_offset(page),
+        "total": result["total"],
         "page": page,
         "page_count": page_count,
     }
